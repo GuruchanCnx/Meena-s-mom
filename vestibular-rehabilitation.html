@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vestibular Rehabilitation Guide</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        /* Smooth fade in animation */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeIn 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // --- Icon Components (Inline SVG for standalone usage) ---
+        const IconWrapper = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Activity = (props) => <IconWrapper {...props}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></IconWrapper>;
+        const Clock = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></IconWrapper>;
+        const RotateCw = (props) => <IconWrapper {...props}><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></IconWrapper>;
+        const Eye = (props) => <IconWrapper {...props}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></IconWrapper>;
+        const User = (props) => <IconWrapper {...props}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></IconWrapper>;
+        const CheckCircle = (props) => <IconWrapper {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></IconWrapper>;
+        const AlertCircle = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></IconWrapper>;
+
+        // --- Main Components ---
+
+        const ExerciseCard = ({ title, description, duration, steps, icon: Icon, color }) => {
+            // Helper to extract text color from border class
+            const textColor = color.replace('border-', 'text-');
+            const bgColor = color.replace('border-', 'bg-');
+
+            return (
+                <div className={`bg-white rounded-2xl shadow-lg border-l-8 ${color} p-6 mb-8`}>
+                    <div className="flex items-center gap-4 mb-4">
+                        <div className={`p-3 rounded-full bg-gray-100 ${textColor}`}>
+                            <Icon size={32} />
+                        </div>
+                        <div>
+                            <h3 className="text-xl font-bold text-slate-800">{title}</h3>
+                            <p className="text-slate-500 text-sm flex items-center gap-1">
+                                <Clock size={14} /> {duration}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <p className="text-slate-600 mb-6 italic border-b pb-4">{description}</p>
+
+                    <div className="space-y-6">
+                        {steps.map((step, index) => (
+                            <div key={index} className="flex gap-4">
+                                <div className={`flex-shrink-0 w-8 h-8 rounded-full ${bgColor} text-white flex items-center justify-center font-bold`}>
+                                    {index + 1}
+                                </div>
+                                <div className="flex-1">
+                                    <h4 className="font-semibold text-slate-800">{step.title}</h4>
+                                    <p className="text-slate-600 text-sm mt-1">{step.instruction}</p>
+                                    {step.tip && (
+                                        <div className="mt-2 text-xs bg-slate-50 text-slate-500 p-2 rounded border border-slate-100 flex items-start gap-2">
+                                            <span className="font-bold">Tip:</span> {step.tip}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ChecklistItem = ({ label }) => {
+            const [checked, setChecked] = useState(false);
+            return (
+                <div 
+                    onClick={() => setChecked(!checked)}
+                    className={`cursor-pointer p-4 rounded-xl border transition-all duration-300 flex items-center gap-3 ${
+                        checked ? 'bg-green-50 border-green-200' : 'bg-white border-slate-200 hover:border-blue-300'
+                    }`}
+                >
+                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                        checked ? 'border-green-500 bg-green-500' : 'border-slate-300'
+                    }`}>
+                        {checked && <CheckCircle size={16} className="text-white" />}
+                    </div>
+                    <span className={checked ? 'text-slate-500 line-through' : 'text-slate-700 font-medium'}>
+                        {label}
+                    </span>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('exercises');
+
+            return (
+                <div className="min-h-screen pb-12">
+                    {/* Header */}
+                    <header className="bg-slate-900 text-white p-6 pb-12 rounded-b-[2.5rem] shadow-xl">
+                        <div className="max-w-3xl mx-auto">
+                            <div className="flex items-center gap-2 mb-2 opacity-80">
+                                <Activity size={20} className="text-teal-400" />
+                                <span className="text-sm font-semibold tracking-wider uppercase">Physio Helper</span>
+                            </div>
+                            <h1 className="text-3xl md:text-4xl font-bold mb-4">Vestibular Rehab</h1>
+                            <p className="text-slate-300 leading-relaxed max-w-xl">
+                                A step-by-step guide to reducing dizziness, improving balance, and treating BPPV.
+                            </p>
+                            
+                            <div className="mt-6 flex flex-wrap gap-2 text-xs font-medium text-slate-400 bg-slate-800/50 inline-block p-3 rounded-lg border border-slate-700">
+                                <span className="flex items-center gap-1 text-amber-400">
+                                    <AlertCircle size={14} /> 
+                                    Consult your doctor before starting.
+                                </span>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="max-w-3xl mx-auto px-4 -mt-6">
+                        
+                        {/* Navigation Tabs */}
+                        <div className="flex bg-white rounded-full p-1 shadow-md mb-8 w-fit mx-auto">
+                            <button 
+                                onClick={() => setActiveTab('exercises')}
+                                className={`px-6 py-2 rounded-full text-sm font-bold transition-all ${
+                                    activeTab === 'exercises' ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
+                                }`}
+                            >
+                                Exercises Guide
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('routine')}
+                                className={`px-6 py-2 rounded-full text-sm font-bold transition-all ${
+                                    activeTab === 'routine' ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
+                                }`}
+                            >
+                                Daily Routine
+                            </button>
+                        </div>
+
+                        {activeTab === 'exercises' ? (
+                            <div className="animate-in">
+                                
+                                {/* Epley Maneuver */}
+                                <ExerciseCard 
+                                    title="The Epley Maneuver"
+                                    description="Used to treat BPPV (vertigo) by moving crystals out of the ear canal. This guide shows the RIGHT ear sequence."
+                                    duration="~3 Minutes"
+                                    icon={RotateCw}
+                                    color="border-blue-500"
+                                    steps={[
+                                        {
+                                            title: "Start Position",
+                                            instruction: "Sit on the bed. Turn your head 45° to the RIGHT (affected side).",
+                                            tip: "Place a pillow so it will be under your shoulders when you lie down."
+                                        },
+                                        {
+                                            title: "Lie Back",
+                                            instruction: "Quickly lie back, keeping head turned. Shoulders on pillow, head reclined slightly.",
+                                            tip: "Wait 30 seconds or until dizziness stops."
+                                        },
+                                        {
+                                            title: "Turn Head Left",
+                                            instruction: "Turn your head 90° to the LEFT without lifting it.",
+                                            tip: "Wait 30 seconds."
+                                        },
+                                        {
+                                            title: "Roll Body",
+                                            instruction: "Turn your body and head another 90° to the LEFT so you are looking at the floor.",
+                                            tip: "Wait 30 seconds."
+                                        },
+                                        {
+                                            title: "Sit Up",
+                                            instruction: "Slowly sit up on the left side of the bed.",
+                                            tip: "Keep your chin tucked slightly as you sit up."
+                                        }
+                                    ]}
+                                />
+
+                                {/* Gaze Stabilization */}
+                                <ExerciseCard 
+                                    title="Gaze Stabilization (VOR x1)"
+                                    description="Retrains the brain to keep vision clear during head movement."
+                                    duration="1-2 Minutes"
+                                    icon={Eye}
+                                    color="border-purple-500"
+                                    steps={[
+                                        {
+                                            title: "Focus",
+                                            instruction: "Hold a card or thumb at arm's length. Focus eyes on it.",
+                                        },
+                                        {
+                                            title: "Rotate Head",
+                                            instruction: "Shake head side-to-side (like saying 'no') while keeping eyes glued to the target.",
+                                            tip: "Start slow. If the target blurs, slow down."
+                                        },
+                                        {
+                                            title: "Vertical Movement",
+                                            instruction: "Repeat the exercise moving head up and down (like saying 'yes').",
+                                            tip: "Do this for 30-60 seconds, 3 times a day."
+                                        }
+                                    ]}
+                                />
+
+                                {/* Balance Exercises */}
+                                <ExerciseCard 
+                                    title="Balance Training"
+                                    description="Static and dynamic balance exercises to improve stability."
+                                    duration="5 Minutes"
+                                    icon={User}
+                                    color="border-teal-500"
+                                    steps={[
+                                        {
+                                            title: "Romberg Stance",
+                                            instruction: "Stand with feet together, arms crossed. Hold for 30s.",
+                                            tip: "Too easy? Try closing your eyes."
+                                        },
+                                        {
+                                            title: "Tandem Stand",
+                                            instruction: "Stand heel-to-toe (one foot directly in front of the other).",
+                                            tip: "Hold onto a counter or chair for safety if needed."
+                                        },
+                                        {
+                                            title: "Single Leg Stand",
+                                            instruction: "Stand on one leg. Try to hold for 15-20 seconds per leg.",
+                                        }
+                                    ]}
+                                />
+
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-2xl shadow-lg p-6 animate-in">
+                                <h2 className="text-2xl font-bold mb-2">Today's Routine</h2>
+                                <p className="text-slate-500 mb-6">Complete these twice daily for best results.</p>
+                                
+                                <div className="space-y-3">
+                                    <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mt-4">Morning</h3>
+                                    <ChecklistItem label="Gaze Stabilization (Horizontal) - 1 min" />
+                                    <ChecklistItem label="Gaze Stabilization (Vertical) - 1 min" />
+                                    <ChecklistItem label="Romberg Stance (Feet together) - 30s" />
+                                    <ChecklistItem label="Tandem Stand - 30s each side" />
+                                    
+                                    <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mt-6">Evening</h3>
+                                    <ChecklistItem label="Gaze Stabilization (Horizontal) - 1 min" />
+                                    <ChecklistItem label="Single Leg Stand - 15s each leg" />
+                                    <ChecklistItem label="Epley Maneuver (Only if symptomatic)" />
+                                </div>
+
+                                <div className="mt-8 bg-blue-50 p-4 rounded-xl flex gap-3 items-start">
+                                    <Activity className="text-blue-500 flex-shrink-0 mt-1" size={20} />
+                                    <div>
+                                        <h4 className="font-bold text-blue-800">Progress Tip</h4>
+                                        <p className="text-blue-600 text-sm mt-1">
+                                            It is normal to feel slightly dizzy when starting these exercises. If dizziness is severe or lasts more than 15 minutes after stopping, contact your specialist.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        <footer className="text-center text-slate-400 text-xs py-8">
+                            <p>© 2024 Vestibular Health Infographic</p>
+                            <p className="mt-2">Disclaimer: This information is for educational purposes only and not medical advice.</p>
+                        </footer>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
