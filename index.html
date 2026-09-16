@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vestibular Rehabilitation Guide & Therapy Suite</title>
+    
+    <!-- React 18 & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        teal: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        slate: {
+                            850: '#151f32',
+                            900: '#0f172a',
+                            950: '#080d1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in {
+            animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes pulseSlow {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.04); opacity: 0.85; }
+        }
+        .animate-pulse-slow {
+            animation: pulseSlow 2s ease-in-out infinite;
+        }
+
+        /* Printable styles */
+        @media print {
+            body { background: white !important; color: black !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .shadow-lg, .shadow-xl, .shadow-md, .shadow-sm { box-shadow: none !important; }
+            .rounded-2xl, .rounded-3xl { border-radius: 4px !important; border: 1px solid #ccc !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-teal-500 selection:text-white min-h-screen">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // ==========================================
+        // AUDIO & SPEECH SYNTHESIS ENGINE
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playChime(type = 'success') {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    if (type === 'tick') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(800, now);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                        osc.start(now);
+                        osc.stop(now + 0.05);
+                    } else if (type === 'step') {
+                        // Gentle ascending tone
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(440, now);
+                        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.15); // A4 to E5
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                        osc.start(now);
+                        osc.stop(now + 0.35);
+                    } else if (type === 'success') {
+                        // Soothing completion triad
+                        [523.25, 659.25, 783.99].forEach((freq, i) => {
+                            const noteOsc = this.ctx.createOscillator();
+                            const noteGain = this.ctx.createGain();
+                            noteOsc.connect(noteGain);
+                            noteGain.connect(this.ctx.destination);
+
+                            noteOsc.type = 'sine';
+                            noteOsc.frequency.setValueAtTime(freq, now + i * 0.1);
+                            noteGain.gain.setValueAtTime(0.1, now + i * 0.1);
+                            noteGain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.4);
+                            noteOsc.start(now + i * 0.1);
+                            noteOsc.stop(now + i * 0.1 + 0.4);
+                        });
+                    }
+                } catch (e) {
+                    console.warn("Audio unavailable:", e);
+                }
+            }
+            speak(text, enabled = true) {
+                if (!enabled || !window.speechSynthesis) return;
+                try {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.rate = 0.92;
+                    utterance.pitch = 1.0;
+                    window.speechSynthesis.speak(utterance);
+                } catch (e) {
+                    console.warn("Speech synthesis error:", e);
+                }
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        // ==========================================
+        // ICON COMPONENTS
+        // ==========================================
+        const IconWrapper = ({ children, size = 20, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const ActivityIcon = (p) => <IconWrapper {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></IconWrapper>;
+        const ClockIcon = (p) => <IconWrapper {...p}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></IconWrapper>;
+        const RotateCwIcon = (p) => <IconWrapper {...p}><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></IconWrapper>;
+        const EyeIcon = (p) => <IconWrapper {...p}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></IconWrapper>;
+        const UserIcon = (p) => <IconWrapper {...p}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></IconWrapper>;
+        const CheckCircleIcon = (p) => <IconWrapper {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></IconWrapper>;
+        const AlertTriangleIcon = (p) => <IconWrapper {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></IconWrapper>;
+        const PlayIcon = (p) => <IconWrapper {...p}><polygon points="5 3 19 12 5 21 5 3" /></IconWrapper>;
+        const PauseIcon = (p) => <IconWrapper {...p}><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></IconWrapper>;
+        const SkipForwardIcon = (p) => <IconWrapper {...p}><polygon points="5 4 15 12 5 20 5 4" /><line x1="19" y1="5" x2="19" y2="19" /></IconWrapper>;
+        const SkipBackIcon = (p) => <IconWrapper {...p}><polygon points="19 20 9 12 19 4 19 20" /><line x1="5" y1="19" x2="5" y2="5" /></IconWrapper>;
+        const RotateCcwIcon = (p) => <IconWrapper {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></IconWrapper>;
+        const Volume2Icon = (p) => <IconWrapper {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></IconWrapper>;
+        const VolumeXIcon = (p) => <IconWrapper {...p}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></IconWrapper>;
+        const CalendarIcon = (p) => <IconWrapper {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></IconWrapper>;
+        const PlusIcon = (p) => <IconWrapper {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></IconWrapper>;
+        const Trash2Icon = (p) => <IconWrapper {...p}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></IconWrapper>;
+        const PrinterIcon = (p) => <IconWrapper {...p}><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></IconWrapper>;
+        const ShieldAlertIcon = (p) => <IconWrapper {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></IconWrapper>;
+        const CompassIcon = (p) => <IconWrapper {...p}><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></IconWrapper>;
+        const HeartPulseIcon = (p) => <IconWrapper {...p}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></IconWrapper>;
+        const SparklesIcon = (p) => <IconWrapper {...p}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /></IconWrapper>;
+        const ChevronRightIcon = (p) => <IconWrapper {...p}><polyline points="9 18 15 12 9 6" /></IconWrapper>;
+        const HelpCircleIcon = (p) => <IconWrapper {...p}><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></IconWrapper>;
+        const MoonIcon = (p) => <IconWrapper {...p}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></IconWrapper>;
+        const SunIcon = (p) => <IconWrapper {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></IconWrapper>;
+
+        // ==========================================
+        // ==========================================
+        // EXERCISE REPOSITORY DATA
+        // ==========================================
+        const EXERCISES = [
+            {
+                id: 'epley',
+                category: 'canalith-repositioning',
+                title: 'The Epley Maneuver',
+                targetCondition: 'Posterior Canal BPPV (Vertigo)',
+                description: 'The gold standard repositioning treatment that guides displaced microscopic calcium carbonate crystals (otoconia) out of the posterior semicircular canal back into the utricle.',
+                duration: '~3.5 Minutes',
+                recommendedFrequency: '1-2x daily until symptom-free for 24 hours',
+                icon: RotateCwIcon,
+                image: '/src/assets/images/epley_maneuver_therapy_1786881105308.jpg',
+                imageAlt: 'Photorealistic clinical photo of therapist assisting with Epley Maneuver',
+                colorScheme: {
+                    border: 'border-teal-500',
+                    bg: 'bg-teal-500',
+                    text: 'text-teal-600',
+                    badge: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800'
+                },
+                supportsSideSwitch: true,
+                steps: (side = 'right') => {
+                    const affected = side === 'right' ? 'RIGHT' : 'LEFT';
+                    const opposite = side === 'right' ? 'LEFT' : 'RIGHT';
+                    const oppositeSide = side === 'right' ? 'left' : 'right';
+
+                    return [
+                        {
+                            title: '1. Seated Starting Posture',
+                            instruction: `Sit upright on a flat bed with legs extended straight. Turn your head 45° toward the ${affected} (affected) side.`,
+                            tip: 'Position a firm pillow behind you so it rests beneath your shoulder blades when you recline, allowing your neck to extend back ~20-30°.',
+                            duration: 15,
+                            headAngle: side === 'right' ? '45° Right' : '45° Left',
+                            poseType: 'sit-turn',
+                            svgDiagram: side === 'right' ? 'sit-turn-right' : 'sit-turn-left'
+                        },
+                        {
+                            title: '2. Recline with Head Extended',
+                            instruction: `Quickly lie back onto your shoulders, keeping your head turned 45° to the ${affected}. Your head should rest slightly extended off the pillow.`,
+                            tip: 'Vertigo and nystagmus (eye twitching) often surge here. Breathe slowly and stay completely still until the spinning completely subsides.',
+                            duration: 35,
+                            headAngle: side === 'right' ? '45° Right Reclined' : '45° Left Reclined',
+                            poseType: 'lie-turn',
+                            svgDiagram: side === 'right' ? 'lie-turn-right' : 'lie-turn-left'
+                        },
+                        {
+                            title: `3. Turn Head 90° to the ${opposite}`,
+                            instruction: `Without lifting your head off the bed, smoothly rotate your head 90° toward the ${opposite} side (now facing 45° ${opposite}).`,
+                            tip: 'Keep your neck aligned with the mattress. Hold this steady for 30 seconds as the canalith particles migrate.',
+                            duration: 35,
+                            headAngle: side === 'right' ? '45° Left Reclined' : '45° Right Reclined',
+                            poseType: 'lie-turn-opposite',
+                            svgDiagram: side === 'right' ? 'lie-turn-left' : 'lie-turn-right'
+                        },
+                        {
+                            title: '4. Roll Body onto Shoulder (Nose to Floor)',
+                            instruction: `Roll your entire torso and body onto your ${oppositeSide} shoulder while turning your head another 90° in the same direction, pointing your nose toward the floor.`,
+                            tip: 'You are now lying on your side looking down at a 45° downward angle toward the floor. Hold for 30 seconds.',
+                            duration: 35,
+                            headAngle: 'Nose Down to Floor',
+                            poseType: 'side-roll',
+                            svgDiagram: 'side-roll'
+                        },
+                        {
+                            title: '5. Return to Upright Seated Position',
+                            instruction: `Slowly bring your legs over the edge of the bed and push yourself up into a sitting position on the ${oppositeSide} side. Keep your chin tucked slightly toward your chest.`,
+                            tip: 'Stay seated quietly for 5-10 minutes. Avoid sudden bending down or tilting your head back for the next 24 hours.',
+                            duration: 20,
+                            headAngle: 'Upright, Chin Tucked',
+                            poseType: 'sit-up',
+                            svgDiagram: 'sit-up'
+                        }
+                    ];
+                }
+            },
+            {
+                id: 'brandtdaroff',
+                category: 'canalith-repositioning',
+                title: 'Brandt-Daroff Habituation Exercises',
+                targetCondition: 'Persistent BPPV & Vestibular Decompensation',
+                description: 'A repetitive habituation protocol designed to break up stubborn canalith debris and habituate the central nervous system to vertigo triggers.',
+                duration: '~4 Minutes',
+                recommendedFrequency: 'Set of 5 repetitions, twice daily for 2 weeks',
+                icon: CompassIcon,
+                image: '/src/assets/images/vestibular_inner_ear_1786881083254.jpg',
+                imageAlt: 'Photorealistic visualization of inner ear vestibular anatomy and semicircular canals',
+                colorScheme: {
+                    border: 'border-indigo-500',
+                    bg: 'bg-indigo-500',
+                    text: 'text-indigo-600',
+                    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800'
+                },
+                supportsSideSwitch: false,
+                steps: () => [
+                    {
+                        title: '1. Upright Seated Base',
+                        instruction: 'Sit upright on the middle edge of your bed with feet planted flat on the floor.',
+                        tip: 'Relax your shoulders and look straight ahead.',
+                        duration: 10,
+                        headAngle: 'Neutral Center',
+                        poseType: 'sit-up',
+                        svgDiagram: 'sit-up'
+                    },
+                    {
+                        title: '2. Lie Down on Left Side (Nose Up 45°)',
+                        instruction: 'Move briskly from sitting to lying on your LEFT side. Turn your head 45° upward toward the ceiling.',
+                        tip: 'Stay in this side-lying position for 30 seconds or until any spinning sensations stop completely.',
+                        duration: 30,
+                        headAngle: 'Turned 45° Upward',
+                        poseType: 'side-roll',
+                        svgDiagram: 'side-roll'
+                    },
+                    {
+                        title: '3. Return to Seated Center',
+                        instruction: 'Sit upright again in the starting position and wait for 30 seconds.',
+                        tip: 'Wait for any mild equilibrium shifts to settle before proceeding.',
+                        duration: 30,
+                        headAngle: 'Neutral Center',
+                        poseType: 'sit-up',
+                        svgDiagram: 'sit-up'
+                    },
+                    {
+                        title: '4. Lie Down on Right Side (Nose Up 45°)',
+                        instruction: 'Move briskly to lying on your RIGHT side. Turn your head 45° upward toward the ceiling.',
+                        tip: 'Hold position for 30 seconds until any dizziness completely passes.',
+                        duration: 30,
+                        headAngle: 'Turned 45° Upward',
+                        poseType: 'side-roll',
+                        svgDiagram: 'side-roll'
+                    },
+                    {
+                        title: '5. Return Upright to Complete Repetition',
+                        instruction: 'Sit upright once more for 30 seconds. This completes one full cycle.',
+                        tip: 'Repeat this full set 5 times per session morning and evening.',
+                        duration: 20,
+                        headAngle: 'Neutral Center',
+                        poseType: 'sit-up',
+                        svgDiagram: 'sit-up'
+                    }
+                ]
+            },
+            {
+                id: 'gaze_vor1',
+                category: 'gaze-stabilization',
+                title: 'Gaze Stabilization (VOR x1)',
+                targetCondition: 'Vestibular Hypofunction & Visual Vertigo',
+                description: 'Calibrates the Vestibulo-Ocular Reflex (VOR) so your eyes automatically compensate for head motions, keeping objects in sharp focus without blurring or bouncing.',
+                duration: '2 Minutes',
+                recommendedFrequency: '3 times daily (1 min horizontal + 1 min vertical)',
+                icon: EyeIcon,
+                image: '/src/assets/images/gaze_stabilization_eye_1786881125232.jpg',
+                imageAlt: 'Photorealistic close-up photo of gaze stabilization physical therapy eye exercise',
+                colorScheme: {
+                    border: 'border-sky-500',
+                    bg: 'bg-sky-500',
+                    text: 'text-sky-600',
+                    badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800'
+                },
+                supportsSideSwitch: false,
+                steps: () => [
+                    {
+                        title: '1. Visual Target Fixation',
+                        instruction: 'Hold a card with a bold single letter (like "E") or your thumb at arm’s length in front of your eyes at eye level.',
+                        tip: 'Ensure the letter remains in sharp, crisp visual focus.',
+                        duration: 10,
+                        headAngle: 'Direct Line of Sight',
+                        poseType: 'focus',
+                        svgDiagram: 'focus'
+                    },
+                    {
+                        title: '2. Horizontal Head Oscillation (Yaw / "No")',
+                        instruction: 'Keep your eyes glued to the stationary target while smoothly turning your head side-to-side (approx 20° left and right) like shaking your head "no".',
+                        tip: 'Aim for 1 to 2 cycles per second (60-120 BPM). If the letter starts blurring or sliding, slightly reduce your speed.',
+                        duration: 60,
+                        headAngle: 'Horizontal Left/Right (~20°)',
+                        poseType: 'horizontal-head',
+                        svgDiagram: 'horizontal-head'
+                    },
+                    {
+                        title: '3. Brief Visual Rest',
+                        instruction: 'Blink your eyes, close them for 5-10 seconds, and take a deep breath to reset visual fatigue.',
+                        tip: 'A slight, manageable increase in dizziness during exercise indicates therapeutic adaptation.',
+                        duration: 10,
+                        headAngle: 'Eyes Closed Rest',
+                        poseType: 'rest',
+                        svgDiagram: 'rest'
+                    },
+                    {
+                        title: '4. Vertical Head Oscillation (Pitch / "Yes")',
+                        instruction: 'Focus on the target again while moving your head up and down (approx 15-20° up and down) like nodding "yes", keeping target in crisp focus.',
+                        tip: 'Maintain smooth rhythmic pacing without straining neck muscles.',
+                        duration: 60,
+                        headAngle: 'Vertical Up/Down (~15°)',
+                        poseType: 'vertical-head',
+                        svgDiagram: 'vertical-head'
+                    }
+                ]
+            },
+            {
+                id: 'balance_progression',
+                category: 'balance-training',
+                title: 'Static & Dynamic Balance Progression',
+                targetCondition: 'Postural Instability & Equilibrium Deficits',
+                description: 'Progressively trains your proprioceptive (somatosensory) and vestibular balance centers to maintain stable posture on various bases of support.',
+                duration: '5 Minutes',
+                recommendedFrequency: 'Once or twice daily near a sturdy wall or corner for safety',
+                icon: UserIcon,
+                image: '/src/assets/images/balance_physio_training_1786881144221.jpg',
+                imageAlt: 'Photorealistic image of physical therapy balance progression and tandem stance',
+                colorScheme: {
+                    border: 'border-emerald-500',
+                    bg: 'bg-emerald-500',
+                    text: 'text-emerald-600',
+                    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                },
+                supportsSideSwitch: false,
+                steps: () => [
+                    {
+                        title: '1. Romberg Stance (Feet Together)',
+                        instruction: 'Stand upright in a corner or with a sturdy counter in front. Place feet touching together, arms crossed over your chest.',
+                        tip: 'Perform 30s with Eyes Open. If steady with no sway, try 30s with Eyes Closed.',
+                        duration: 30,
+                        headAngle: 'Upright Neutral',
+                        poseType: 'balance-romberg',
+                        svgDiagram: 'balance-romberg'
+                    },
+                    {
+                        title: '2. Semi-Tandem Stance',
+                        instruction: 'Place the heel of one foot next to the inside arch of your opposite foot (half-step offset). Hold position.',
+                        tip: 'Switch which foot is in front halfway through.',
+                        duration: 30,
+                        headAngle: 'Upright Neutral',
+                        poseType: 'balance-tandem',
+                        svgDiagram: 'balance-tandem'
+                    },
+                    {
+                        title: '3. Full Tandem Heel-to-Toe Stance',
+                        instruction: 'Place one foot directly in front of the other so the heel of the front foot touches the toes of the back foot.',
+                        tip: 'Keep hands near the counter for balance. Hold 30 seconds, then switch front foot.',
+                        duration: 30,
+                        headAngle: 'Upright Neutral',
+                        poseType: 'balance-tandem',
+                        svgDiagram: 'balance-tandem'
+                    },
+                    {
+                        title: '4. Single-Leg Stork Stance',
+                        instruction: 'Lift one foot slightly off the floor, balancing solely on your standing leg. Hold for 15-20 seconds.',
+                        tip: 'Keep your gaze fixed on a stationary point on the wall ahead.',
+                        duration: 30,
+                        headAngle: 'Upright Neutral',
+                        poseType: 'balance-single',
+                        svgDiagram: 'balance-single'
+                    },
+                    {
+                        title: '5. Single-Leg Stance (Opposite Leg)',
+                        instruction: 'Switch and stand balanced on the opposite leg for 15-20 seconds.',
+                        tip: 'Notice any side-to-side difference in stability.',
+                        duration: 30,
+                        headAngle: 'Upright Neutral',
+                        poseType: 'balance-single',
+                        svgDiagram: 'balance-single'
+                    }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // DYNAMIC ANATOMICAL / HEAD ORIENTATION DIAGRAM
+        // ==========================================
+        const PostureIllustration = ({ diagramType, headAngle = "" }) => {
+            return (
+                <div className="relative w-full h-44 bg-slate-900/90 dark:bg-slate-950 rounded-xl overflow-hidden flex flex-col items-center justify-center p-3 text-white border border-slate-700/60 shadow-inner">
+                    {/* Background Grid & Axis */}
+                    <svg className="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" strokeWidth="0.5" />
+                            </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#grid)" />
+                    </svg>
+
+                    {/* Dynamic Vector Artwork */}
+                    <div className="relative z-10 flex flex-col items-center">
+                        {diagramType.includes('sit') && (
+                            <svg width="120" height="85" viewBox="0 0 120 85" fill="none" className="text-teal-400">
+                                {/* Bed base */}
+                                <line x1="10" y1="72" x2="110" y2="72" stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
+                                <line x1="20" y1="72" x2="20" y2="82" stroke="#64748b" strokeWidth="3" />
+                                <line x1="100" y1="72" x2="100" y2="82" stroke="#64748b" strokeWidth="3" />
+                                {/* Seated body */}
+                                <circle cx="60" cy="22" r="10" stroke="currentColor" strokeWidth="2.5" fill="#0d9488" fillOpacity="0.3" />
+                                {/* Head direction arrow */}
+                                {diagramType.includes('right') ? (
+                                    <path d="M 68 22 Q 78 18 82 24" stroke="#38bdf8" strokeWidth="2" strokeDasharray="2 2" markerEnd="url(#arrow)" />
+                                ) : diagramType.includes('left') ? (
+                                    <path d="M 52 22 Q 42 18 38 24" stroke="#38bdf8" strokeWidth="2" strokeDasharray="2 2" />
+                                ) : null}
+                                {/* Torso and legs */}
+                                <path d="M 60 32 L 60 55 L 75 70" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                <path d="M 60 40 L 70 52" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                            </svg>
+                        )}
+
+                        {diagramType.includes('lie') && (
+                            <svg width="140" height="85" viewBox="0 0 140 85" fill="none" className="text-sky-400">
+                                {/* Bed & Pillow */}
+                                <line x1="10" y1="65" x2="130" y2="65" stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
+                                <rect x="35" y="55" width="22" height="10" rx="3" fill="#475569" />
+                                {/* Reclined body */}
+                                <path d="M 28 58 L 50 56 L 85 59 L 115 62" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                {/* Head slightly hanging/reclined */}
+                                <circle cx="24" cy="56" r="9" stroke="currentColor" strokeWidth="2.5" fill="#0284c7" fillOpacity="0.3" />
+                                {/* Ear / Rotation angle */}
+                                <path d="M 20 46 C 26 42 32 48 30 54" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" />
+                            </svg>
+                        )}
+
+                        {diagramType.includes('side-roll') && (
+                            <svg width="130" height="85" viewBox="0 0 130 85" fill="none" className="text-indigo-400">
+                                <line x1="15" y1="65" x2="115" y2="65" stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
+                                {/* Rolled torso */}
+                                <ellipse cx="60" cy="52" rx="25" ry="12" stroke="currentColor" strokeWidth="2.5" fill="#4f46e5" fillOpacity="0.25" />
+                                {/* Head facing downwards 45° */}
+                                <circle cx="30" cy="54" r="8.5" stroke="currentColor" strokeWidth="2.5" fill="#6366f1" fillOpacity="0.3" />
+                                <path d="M 28 58 L 22 66" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+                            </svg>
+                        )}
+
+                        {diagramType.includes('horizontal-head') && (
+                            <svg width="120" height="85" viewBox="0 0 120 85" fill="none" className="text-sky-400">
+                                <circle cx="60" cy="40" r="18" stroke="currentColor" strokeWidth="2.5" fill="#0284c7" fillOpacity="0.2" />
+                                {/* Eyes locked straight */}
+                                <circle cx="60" cy="22" r="3" fill="#38bdf8" />
+                                {/* Horizontal sweep arrows */}
+                                <path d="M 32 38 C 36 28 84 28 88 38" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" />
+                                <polygon points="32,38 38,32 38,42" fill="#f59e0b" />
+                                <polygon points="88,38 82,32 82,42" fill="#f59e0b" />
+                            </svg>
+                        )}
+
+                        {diagramType.includes('vertical-head') && (
+                            <svg width="120" height="85" viewBox="0 0 120 85" fill="none" className="text-sky-400">
+                                <circle cx="60" cy="40" r="18" stroke="currentColor" strokeWidth="2.5" fill="#0284c7" fillOpacity="0.2" />
+                                {/* Vertical sweep arrows */}
+                                <path d="M 60 14 L 60 66" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" />
+                                <polygon points="60,14 54,20 66,20" fill="#f59e0b" />
+                                <polygon points="60,66 54,60 66,60" fill="#f59e0b" />
+                            </svg>
+                        )}
+
+                        {diagramType.includes('focus') && (
+                            <svg width="120" height="85" viewBox="0 0 120 85" fill="none" className="text-teal-400">
+                                <circle cx="35" cy="42" r="14" stroke="currentColor" strokeWidth="2" />
+                                <line x1="49" y1="42" x2="82" y2="42" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="3 3" />
+                                {/* Target Card */}
+                                <rect x="85" y="28" width="22" height="28" rx="2" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
+                                <text x="96" y="47" fill="#38bdf8" fontSize="14" fontWeight="bold" textAnchor="middle">E</text>
+                            </svg>
+                        )}
+
+                        {diagramType.includes('balance') && (
+                            <svg width="110" height="85" viewBox="0 0 110 85" fill="none" className="text-emerald-400">
+                                <line x1="20" y1="78" x2="90" y2="78" stroke="#64748b" strokeWidth="3" />
+                                {/* Standing Human Figure */}
+                                <circle cx="55" cy="20" r="7" stroke="currentColor" strokeWidth="2" fill="#10b981" fillOpacity="0.3" />
+                                <line x1="55" y1="27" x2="55" y2="52" stroke="currentColor" strokeWidth="2.5" />
+                                <line x1="42" y1="36" x2="68" y2="36" stroke="currentColor" strokeWidth="2" />
+                                {diagramType.includes('single') ? (
+                                    <>
+                                        <line x1="55" y1="52" x2="52" y2="78" stroke="currentColor" strokeWidth="2.5" />
+                                        <path d="M 55 52 L 64 62 L 68 55" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                                    </>
+                                ) : (
+                                    <>
+                                        <line x1="55" y1="52" x2="50" y2="78" stroke="currentColor" strokeWidth="2.5" />
+                                        <line x1="55" y1="52" x2="60" y2="78" stroke="currentColor" strokeWidth="2.5" />
+                                    </>
+                                )}
+                            </svg>
+                        )}
+
+                        {diagramType === 'rest' && (
+                            <div className="flex flex-col items-center text-slate-300">
+                                <EyeIcon size={28} className="text-amber-400 mb-1" />
+                                <span className="text-xs font-semibold tracking-wide">Blink & Rest Gaze</span>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Angle / Position Label Indicator */}
+                    <div className="mt-2 bg-slate-800/90 text-teal-300 border border-slate-700/80 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold tracking-wide">
+                        Orientation: {headAngle || 'Active Posture'}
+                    </div>
+                </div>
+            );
+        };
+
+        // ==========================================
+        // INTERACTIVE GUIDED WORKOUT MODAL
+        // ==========================================
+        const GuidedSessionModal = ({ exercise, side, onClose, onComplete, soundEnabled, voiceEnabled }) => {
+            const steps = useMemo(() => exercise.steps(side), [exercise, side]);
+            const [currentStepIdx, setCurrentStepIdx] = useState(0);
+            const currentStep = steps[currentStepIdx];
+            const [timeLeft, setTimeLeft] = useState(currentStep.duration);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [completed, setCompleted] = useState(false);
+            const [viewMode, setViewMode] = useState('diagram'); // 'diagram' | 'photo'
+
+            const timerRef = useRef(null);
+
+            // Announce step on change
+            useEffect(() => {
+                setTimeLeft(currentStep.duration);
+                if (voiceEnabled) {
+                    audio.speak(`${currentStep.title}. ${currentStep.instruction}`, voiceEnabled);
+                }
+                if (soundEnabled) {
+                    audio.playChime('step');
+                }
+            }, [currentStepIdx, currentStep, voiceEnabled, soundEnabled]);
+
+            // Timer interval handler
+            useEffect(() => {
+                if (isPlaying && timeLeft > 0) {
+                    timerRef.current = setInterval(() => {
+                        setTimeLeft((prev) => {
+                            if (prev <= 1) {
+                                clearInterval(timerRef.current);
+                                handleStepTimeout();
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                } else {
+                    clearInterval(timerRef.current);
+                }
+                return () => clearInterval(timerRef.current);
+            }, [isPlaying, timeLeft, currentStepIdx]);
+
+            const handleStepTimeout = () => {
+                if (soundEnabled) audio.playChime('tick');
+                if (currentStepIdx < steps.length - 1) {
+                    setCurrentStepIdx((prev) => prev + 1);
+                } else {
+                    setIsPlaying(false);
+                    setCompleted(true);
+                    if (soundEnabled) audio.playChime('success');
+                    if (voiceEnabled) audio.speak('Session complete. Great job!', voiceEnabled);
+                }
+            };
+
+            const togglePlay = () => {
+                setIsPlaying(!isPlaying);
+            };
+
+            const nextStep = () => {
+                if (currentStepIdx < steps.length - 1) {
+                    setCurrentStepIdx((prev) => prev + 1);
+                } else {
+                    setIsPlaying(false);
+                    setCompleted(true);
+                }
+            };
+
+            const prevStep = () => {
+                if (currentStepIdx > 0) {
+                    setCurrentStepIdx((prev) => prev - 1);
+                }
+            };
+
+            const addTenSeconds = () => {
+                setTimeLeft((t) => t + 10);
+            };
+
+            const resetStep = () => {
+                setTimeLeft(currentStep.duration);
+                setIsPlaying(false);
+            };
+
+            const totalDuration = steps.reduce((acc, s) => acc + s.duration, 0);
+            const progressPercent = Math.round(((currentStepIdx + (1 - timeLeft / currentStep.duration)) / steps.length) * 100);
+
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in" id="guided-session-modal">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+                        {/* Header */}
+                        <div className="p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                                <div className={`p-2 rounded-xl text-white ${exercise.colorScheme.bg}`}>
+                                    <exercise.icon size={20} />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="font-bold text-slate-900 dark:text-white text-base md:text-lg">{exercise.title}</h3>
+                                        {exercise.supportsSideSwitch && (
+                                             <span className="text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700">
+                                                {side} Ear
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">Step {currentStepIdx + 1} of {steps.length}</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={onClose} 
+                                id="btn-close-guided-modal"
+                                className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 transition"
+                                title="Exit session"
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+
+                        {/* Overall Progress Bar */}
+                        <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5">
+                            <div 
+                                className="bg-teal-500 h-1.5 transition-all duration-300"
+                                style={{ width: `${progressPercent}%` }}
+                            />
+                        </div>
+
+                        {/* Body */}
+                        <div className="p-5 md:p-6 overflow-y-auto space-y-5">
+                            {completed ? (
+                                <div className="text-center py-8 space-y-4 animate-in">
+                                    <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto shadow-lg">
+                                        <CheckCircleIcon size={36} />
+                                    </div>
+                                    <h4 className="text-2xl font-bold text-slate-900 dark:text-white">Session Completed!</h4>
+                                    <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
+                                        You successfully completed all steps of <strong className="text-teal-600 dark:text-teal-400">{exercise.title}</strong>. Please rest upright for 5-10 minutes.
+                                    </p>
+                                    <div className="pt-4 flex flex-col sm:flex-row gap-3 justify-center">
+                                        <button 
+                                            id="btn-log-session-complete"
+                                            onClick={() => {
+                                                onComplete(exercise.id, side);
+                                                onClose();
+                                            }}
+                                            className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-center gap-2"
+                                        >
+                                            <CheckCircleIcon size={18} /> Record in Symptom Log
+                                        </button>
+                                        <button 
+                                            id="btn-guided-repeat"
+                                            onClick={() => {
+                                                setCurrentStepIdx(0);
+                                                setCompleted(false);
+                                                setTimeLeft(steps[0].duration);
+                                            }}
+                                            className="px-5 py-3 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium rounded-xl transition"
+                                        >
+                                            Repeat Exercise
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    {/* Visual Mode Selector */}
+                                    {exercise.image && (
+                                        <div className="flex items-center justify-end gap-1.5 pb-1">
+                                            <span className="text-[11px] font-semibold text-slate-400 mr-1">Visual:</span>
+                                            <button
+                                                id="btn-switch-view-diagram"
+                                                onClick={() => setViewMode('diagram')}
+                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                                                    viewMode === 'diagram'
+                                                        ? 'bg-teal-600 text-white shadow-sm'
+                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                                                }`}
+                                            >
+                                                Angle Schematic
+                                            </button>
+                                            <button
+                                                id="btn-switch-view-photo"
+                                                onClick={() => setViewMode('photo')}
+                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 ${
+                                                    viewMode === 'photo'
+                                                        ? 'bg-teal-600 text-white shadow-sm'
+                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                                                }`}
+                                            >
+                                                <SparklesIcon size={12} /> Clinical Photo
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* Visual Display */}
+                                    {viewMode === 'photo' && exercise.image ? (
+                                        <div className="relative w-full h-44 rounded-2xl overflow-hidden shadow-inner border border-slate-800 group">
+                                            <img 
+                                                src={exercise.image} 
+                                                alt={exercise.imageAlt || exercise.title} 
+                                                referrerPolicy="no-referrer"
+                                                className="w-full h-full object-cover"
+                                            />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-3">
+                                                <div className="text-white text-xs font-medium">
+                                                    <span className="bg-teal-600 px-2 py-0.5 rounded-md font-bold text-[10px] mr-1.5">CLINICAL REFERENCE</span>
+                                                    {exercise.targetCondition}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <PostureIllustration 
+                                            diagramType={currentStep.svgDiagram} 
+                                            headAngle={currentStep.headAngle}
+                                        />
+                                    )}
+
+                                    {/* Step Information */}
+                                    <div>
+                                        <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-1.5 flex items-center gap-2">
+                                            {currentStep.title}
+                                        </h4>
+                                        <p className="text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+                                            {currentStep.instruction}
+                                        </p>
+                                        {currentStep.tip && (
+                                            <div className="mt-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-xl p-3 text-xs md:text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+                                                <AlertTriangleIcon size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                                                <span><strong>Clinical Note:</strong> {currentStep.tip}</span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Big Circular Countdown Display */}
+                                    <div className="bg-slate-50 dark:bg-slate-850 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                                        <div className="flex items-center gap-4">
+                                            <div className="relative w-16 h-16 flex items-center justify-center">
+                                                <svg className="w-16 h-16 transform -rotate-90">
+                                                    <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="4" className="text-slate-200 dark:text-slate-700" fill="transparent" />
+                                                    <circle 
+                                                        cx="32" cy="32" r="28" 
+                                                        stroke="currentColor" 
+                                                        strokeWidth="4" 
+                                                        className="text-teal-500 transition-all duration-300"
+                                                        fill="transparent" 
+                                                        strokeDasharray={175.9}
+                                                        strokeDashoffset={175.9 - (175.9 * (currentStep.duration - timeLeft)) / currentStep.duration}
+                                                        strokeLinecap="round"
+                                                    />
+                                                </svg>
+                                                <span className="absolute text-xl font-bold font-mono text-slate-900 dark:text-white">
+                                                    {timeLeft}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Hold Duration</span>
+                                                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                                    {timeLeft === 0 ? "Step Completed" : isPlaying ? "Timer Active..." : "Paused"}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-2">
+                                            <button 
+                                                id="btn-add-ten-sec"
+                                                onClick={addTenSeconds}
+                                                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 transition"
+                                                title="Add 10 seconds if dizziness is still subsiding"
+                                            >
+                                                +10s
+                                            </button>
+                                            <button 
+                                                id="btn-reset-step"
+                                                onClick={resetStep}
+                                                className="p-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                                                title="Reset current step timer"
+                                            >
+                                                <RotateCcwIcon size={16} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+
+                        {/* Footer Controls */}
+                        {!completed && (
+                            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-850 flex items-center justify-between">
+                                <button 
+                                    id="btn-guided-prev"
+                                    onClick={prevStep} 
+                                    disabled={currentStepIdx === 0}
+                                    className="p-3 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 text-sm font-medium"
+                                >
+                                    <SkipBackIcon size={18} /> Prev
+                                </button>
+
+                                <button 
+                                    id="btn-guided-play-pause"
+                                    onClick={togglePlay}
+                                    className={`px-8 py-3.5 rounded-2xl text-white font-bold shadow-lg transition flex items-center gap-2.5 transform active:scale-95 ${
+                                        isPlaying ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20' : 'bg-teal-600 hover:bg-teal-700 shadow-teal-500/20'
+                                    }`}
+                                >
+                                    {isPlaying ? (
+                                        <>
+                                            <PauseIcon size={20} /> Pause Hold
+                                        </>
+                                    ) : (
+                                        <>
+                                            <PlayIcon size={20} /> {timeLeft < currentStep.duration ? "Resume" : "Start Step"}
+                                        </>
+                                    )}
+                                </button>
+
+                                <button 
+                                    id="btn-guided-next"
+                                    onClick={nextStep}
+                                    className="p-3 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5 text-sm font-medium"
+                                >
+                                    {currentStepIdx === steps.length - 1 ? 'Finish' : 'Skip'} <SkipForwardIcon size={18} />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // ==========================================
+        // INTERACTIVE VOR TARGET PACER TOOL
+        // ==========================================
+        const VorPacerTool = ({ soundEnabled }) => {
+            const [mode, setMode] = useState('horizontal'); // 'horizontal', 'vertical', 'static'
+            const [targetType, setTargetType] = useState('letter'); // 'letter', 'dot', 'cross'
+            const [bpm, setBpm] = useState(90); // 60, 90, 120, 150
+            const [isActive, setIsActive] = useState(false);
+            const [timeElapsed, setTimeElapsed] = useState(0);
+            const [targetOffset, setTargetOffset] = useState(0);
+
+            const animRef = useRef(null);
+            const timerRef = useRef(null);
+            const lastBeatTimeRef = useRef(0);
+
+            const hz = (bpm / 60).toFixed(1);
+
+            useEffect(() => {
+                if (isActive) {
+                    const startTime = performance.now();
+                    const loop = (timestamp) => {
+                        const elapsedSec = (timestamp - startTime) / 1000;
+                        const freq = bpm / 60; // cycles per second
+                        
+                        // Sinusoidal movement between -140px and +140px
+                        const pos = Math.sin(elapsedSec * freq * 2 * Math.PI) * 130;
+                        setTargetOffset(pos);
+
+                        // Beat audio chime on cycle peak
+                        const beatIntervalMs = 60000 / bpm;
+                        if (timestamp - lastBeatTimeRef.current >= beatIntervalMs) {
+                            lastBeatTimeRef.current = timestamp;
+                            if (soundEnabled) audio.playChime('tick');
+                        }
+
+                        animRef.current = requestAnimationFrame(loop);
+                    };
+
+                    animRef.current = requestAnimationFrame(loop);
+                    timerRef.current = setInterval(() => {
+                        setTimeElapsed((t) => t + 1);
+                    }, 1000);
+                } else {
+                    cancelAnimationFrame(animRef.current);
+                    clearInterval(timerRef.current);
+                    setTargetOffset(0);
+                }
+
+                return () => {
+                    cancelAnimationFrame(animRef.current);
+                    clearInterval(timerRef.current);
+                };
+            }, [isActive, bpm, soundEnabled]);
+
+            return (
+                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-xl border border-slate-200/80 dark:border-slate-800 space-y-6 animate-in" id="vor-pacer-tool">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <span className="p-2 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400">
+                                    <EyeIcon size={22} />
+                                </span>
+                                <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">
+                                    Interactive VOR Target Pacer
+                                </h3>
+                            </div>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                                Fixate your eyes on the moving target while stabilizing your gaze. Adjust BPM to match your tolerance.
+                            </p>
+                        </div>
+
+                        {/* Quick Presets */}
+                        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl">
+                            {[
+                                { label: '60 BPM (1 Hz)', val: 60 },
+                                { label: '90 BPM (1.5 Hz)', val: 90 },
+                                { label: '120 BPM (2 Hz)', val: 120 },
+                                { label: '150 BPM (2.5 Hz)', val: 150 }
+                            ].map((preset) => (
+                                <button
+                                    key={preset.val}
+                                    id={`btn-pacer-bpm-${preset.val}`}
+                                    onClick={() => setBpm(preset.val)}
+                                    className={`px-3 py-1.5 text-xs font-bold rounded-xl transition ${
+                                        bpm === preset.val 
+                                            ? 'bg-sky-600 text-white shadow-sm' 
+                                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                    }`}
+                                >
+                                    {preset.val}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Controls Bar */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                        <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">Motion Axis</label>
+                            <div className="flex gap-1">
+                                <button 
+                                    id="btn-axis-horizontal"
+                                    onClick={() => setMode('horizontal')}
+                                    className={`flex-1 py-1.5 text-xs font-bold rounded-lg ${mode === 'horizontal' ? 'bg-sky-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}
+                                >
+                                    Horizontal (No)
+                                </button>
+                                <button 
+                                    id="btn-axis-vertical"
+                                    onClick={() => setMode('vertical')}
+                                    className={`flex-1 py-1.5 text-xs font-bold rounded-lg ${mode === 'vertical' ? 'bg-sky-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}
+                                >
+                                    Vertical (Yes)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">Target Symbol</label>
+                            <div className="flex gap-1">
+                                {['letter', 'cross', 'dot'].map((sym) => (
+                                    <button 
+                                        key={sym}
+                                        id={`btn-target-${sym}`}
+                                        onClick={() => setTargetType(sym)}
+                                        className={`flex-1 py-1.5 text-xs font-bold rounded-lg capitalize ${targetType === sym ? 'bg-sky-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}
+                                    >
+                                        {sym === 'letter' ? 'Letter "E"' : sym}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Cadence / Speed</label>
+                            <div className="flex items-center justify-between text-slate-700 dark:text-slate-200 font-mono font-bold">
+                                <span>{bpm} BPM</span>
+                                <span className="text-xs text-sky-600 dark:text-sky-400">({hz} Hz)</span>
+                            </div>
+                            <input 
+                                id="range-pacer-bpm"
+                                type="range" 
+                                min="40" 
+                                max="180" 
+                                step="5"
+                                value={bpm}
+                                onChange={(e) => setBpm(Number(e.target.value))}
+                                className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-500 mt-2"
+                            />
+                        </div>
+
+                        <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                            <div>
+                                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Session Time</span>
+                                <span className="text-xl font-bold font-mono text-slate-900 dark:text-white">
+                                    {Math.floor(timeElapsed / 60)}:{String(timeElapsed % 60).padStart(2, '0')}
+                                </span>
+                            </div>
+                            <button 
+                                id="btn-pacer-reset-timer"
+                                onClick={() => setTimeElapsed(0)}
+                                className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                                title="Reset timer"
+                            >
+                                <RotateCcwIcon size={16} />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Visual Focus Stage Canvas */}
+                    <div className="relative w-full h-72 md:h-80 bg-slate-950 rounded-3xl overflow-hidden flex items-center justify-center border-2 border-slate-800 shadow-2xl">
+                        {/* Reference Reticle Lines */}
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20">
+                            <div className="w-full h-[1px] bg-sky-400" />
+                            <div className="h-full w-[1px] bg-sky-400 absolute" />
+                            <div className="w-48 h-48 rounded-full border border-sky-400 absolute" />
+                        </div>
+
+                        {/* Animated Focal Target */}
+                        <div 
+                            className="absolute flex items-center justify-center transition-transform duration-75"
+                            style={{
+                                transform: mode === 'horizontal' 
+                                    ? `translateX(${targetOffset}px)` 
+                                    : `translateY(${targetOffset}px)`
+                            }}
+                        >
+                            {targetType === 'letter' && (
+                                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(56,189,248,0.6)] border-2 border-sky-400">
+                                    <span className="text-4xl font-extrabold text-slate-950 font-sans">E</span>
+                                </div>
+                            )}
+
+                            {targetType === 'cross' && (
+                                <div className="w-16 h-16 flex items-center justify-center text-sky-400">
+                                    <div className="relative w-12 h-12 flex items-center justify-center">
+                                        <div className="w-full h-2 bg-sky-400 rounded-full shadow-[0_0_20px_#38bdf8]" />
+                                        <div className="h-full w-2 bg-sky-400 rounded-full absolute shadow-[0_0_20px_#38bdf8]" />
+                                    </div>
+                                </div>
+                            )}
+
+                            {targetType === 'dot' && (
+                                <div className="w-10 h-10 bg-teal-400 rounded-full shadow-[0_0_35px_#2dd4bf] border-2 border-white animate-pulse" />
+                            )}
+                        </div>
+
+                        {/* Instructions overlay */}
+                        {!isActive && (
+                            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+                                <EyeIcon size={40} className="text-sky-400 mb-2 animate-bounce" />
+                                <h4 className="text-lg font-bold text-white mb-1">Ready to Practice VOR Stabilization?</h4>
+                                <p className="text-xs text-slate-300 max-w-sm mb-4">
+                                    Keep your eyes centered on the symbol while oscillating your head {mode === 'horizontal' ? 'side-to-side' : 'up-and-down'} to match the rhythm.
+                                </p>
+                                <button 
+                                    id="btn-start-pacer"
+                                    onClick={() => setIsActive(true)}
+                                    className="px-8 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-2xl shadow-lg shadow-sky-500/30 transition flex items-center gap-2"
+                                >
+                                    <PlayIcon size={18} /> Start Target Motion
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bottom Action */}
+                    {isActive && (
+                        <div className="flex justify-center">
+                            <button 
+                                id="btn-pause-pacer"
+                                onClick={() => setIsActive(false)}
+                                className="px-8 py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-2xl shadow-lg transition flex items-center gap-2"
+                            >
+                                <PauseIcon size={18} /> Pause Target Motion
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // ==========================================
+        // SYMPTOM TRACKER & CLINICAL VERTIGO DIARY
+        // ==========================================
+        const SymptomTracker = ({ logs, onAddLog, onDeleteLog }) => {
+            const [scoreBefore, setScoreBefore] = useState(4);
+            const [scoreAfter, setScoreAfter] = useState(2);
+            const [exerciseDone, setExerciseDone] = useState('The Epley Maneuver');
+            const [symptomTypes, setSymptomTypes] = useState(['Spinning Vertigo']);
+            const [notes, setNotes] = useState('');
+
+            const handleToggleSymptom = (sym) => {
+                if (symptomTypes.includes(sym)) {
+                    setSymptomTypes(symptomTypes.filter((s) => s !== sym));
+                } else {
+                    setSymptomTypes([...symptomTypes, sym]);
+                }
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const newLog = {
+                    id: Date.now(),
+                    date: new Date().toISOString(),
+                    scoreBefore: Number(scoreBefore),
+                    scoreAfter: Number(scoreAfter),
+                    exerciseDone,
+                    symptomTypes,
+                    notes
+                };
+                onAddLog(newLog);
+                setNotes('');
+                audio.playChime('success');
+            };
+
+            const getScoreColor = (score) => {
+                if (score === 0) return 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200';
+                if (score <= 3) return 'text-teal-600 bg-teal-50 dark:bg-teal-950/50 border-teal-200';
+                if (score <= 6) return 'text-amber-600 bg-amber-50 dark:bg-amber-950/50 border-amber-200';
+                return 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 border-rose-200';
+            };
+
+            const printReport = () => {
+                window.print();
+            };
+
+            return (
+                <div className="space-y-8 animate-in" id="symptom-tracker-view">
+                    {/* Log New Session Card */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-xl border border-slate-200/80 dark:border-slate-800 no-print">
+                        <div className="flex items-center justify-between pb-5 border-b border-slate-100 dark:border-slate-800 mb-6">
+                            <div>
+                                <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <HeartPulseIcon className="text-rose-500" size={24} /> Log Dizziness & Vertigo Session
+                                </h3>
+                                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                                    Track how your symptoms change before and after physical rehabilitation maneuvers.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Dizziness Rating Before */}
+                                <div className="bg-slate-50 dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                                            Dizziness Before Exercise (0-10)
+                                        </label>
+                                        <span className={`px-3 py-1 rounded-full text-sm font-bold border ${getScoreColor(scoreBefore)}`}>
+                                            {scoreBefore} / 10
+                                        </span>
+                                    </div>
+                                    <input 
+                                        id="range-dizziness-before"
+                                        type="range" 
+                                        min="0" 
+                                        max="10" 
+                                        value={scoreBefore}
+                                        onChange={(e) => setScoreBefore(Number(e.target.value))}
+                                        className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-rose-500"
+                                    />
+                                    <div className="flex justify-between text-[11px] text-slate-400 mt-1.5 font-medium">
+                                        <span>0 (None)</span>
+                                        <span>5 (Moderate)</span>
+                                        <span>10 (Severe)</span>
+                                    </div>
+                                </div>
+
+                                {/* Dizziness Rating After */}
+                                <div className="bg-slate-50 dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                                            Dizziness After Exercise (0-10)
+                                        </label>
+                                        <span className={`px-3 py-1 rounded-full text-sm font-bold border ${getScoreColor(scoreAfter)}`}>
+                                            {scoreAfter} / 10
+                                        </span>
+                                    </div>
+                                    <input 
+                                        id="range-dizziness-after"
+                                        type="range" 
+                                        min="0" 
+                                        max="10" 
+                                        value={scoreAfter}
+                                        onChange={(e) => setScoreAfter(Number(e.target.value))}
+                                        className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-teal-500"
+                                    />
+                                    <div className="flex justify-between text-[11px] text-slate-400 mt-1.5 font-medium">
+                                        <span>0 (None)</span>
+                                        <span>5 (Moderate)</span>
+                                        <span>10 (Severe)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Exercise Selection & Symptoms */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                                        Maneuver Performed
+                                    </label>
+                                    <select 
+                                        id="select-exercise-done"
+                                        value={exerciseDone}
+                                        onChange={(e) => setExerciseDone(e.target.value)}
+                                        className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium focus:ring-2 focus:ring-teal-500 outline-none"
+                                    >
+                                        <option>The Epley Maneuver (Right Ear)</option>
+                                        <option>The Epley Maneuver (Left Ear)</option>
+                                        <option>Brandt-Daroff Exercises</option>
+                                        <option>Gaze Stabilization (VOR x1)</option>
+                                        <option>Balance Progression</option>
+                                        <option>Complete Daily Routine</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                                        Experienced Sensations
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {['Spinning Vertigo', 'Lightheadedness', 'Unsteadiness', 'Motion Nausea', 'Visual Blur'].map((sym) => (
+                                            <button
+                                                type="button"
+                                                key={sym}
+                                                id={`btn-symptom-${sym.replace(/\s+/g, '-').toLowerCase()}`}
+                                                onClick={() => handleToggleSymptom(sym)}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                                    symptomTypes.includes(sym)
+                                                        ? 'bg-rose-500 text-white shadow-sm'
+                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                                }`}
+                                            >
+                                                {sym}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                                    Notes & Triggers (Optional)
+                                </label>
+                                <textarea 
+                                    id="textarea-session-notes"
+                                    rows="2"
+                                    value={notes}
+                                    onChange={(e) => setNotes(e.target.value)}
+                                    placeholder="E.g., Dizziness peaked during step 2 lying on right side, settled completely within 25 seconds."
+                                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                                />
+                            </div>
+
+                            <button 
+                                type="submit"
+                                id="btn-submit-symptom-log"
+                                className="w-full md:w-auto px-8 py-3.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-2xl shadow-lg shadow-teal-500/20 transition flex items-center justify-center gap-2"
+                            >
+                                <CheckCircleIcon size={18} /> Save Entry to Vertigo Diary
+                            </button>
+                        </form>
+                    </div>
+
+                    {/* Historical Entries & Doctor Printable Section */}
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-xl border border-slate-200/80 dark:border-slate-800">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800 mb-6">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    Therapy History & Symptom Reduction Log
+                                </h3>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    {logs.length} logged sessions recorded locally on this device.
+                                </p>
+                            </div>
+
+                            <button 
+                                id="btn-print-report"
+                                onClick={printReport}
+                                className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition flex items-center gap-2 w-fit no-print"
+                            >
+                                <PrinterIcon size={16} /> Print Doctor's Summary Report
+                            </button>
+                        </div>
+
+                        {logs.length === 0 ? (
+                            <div className="text-center py-12 text-slate-400 space-y-3">
+                                <CalendarIcon size={36} className="mx-auto text-slate-300 dark:text-slate-700" />
+                                <p className="text-sm font-medium">No sessions logged yet. Complete an exercise session to track your progress.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {logs.map((log) => {
+                                    const scoreDelta = log.scoreBefore - log.scoreAfter;
+                                    return (
+                                        <div 
+                                            key={log.id} 
+                                            className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 transition hover:border-teal-300"
+                                        >
+                                            <div className="space-y-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-bold text-slate-900 dark:text-white text-base">
+                                                        {log.exerciseDone}
+                                                    </span>
+                                                    <span className="text-xs text-slate-400">
+                                                        {new Date(log.date).toLocaleDateString()} at {new Date(log.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    </span>
+                                                </div>
+                                                
+                                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                                    {log.symptomTypes?.map((sym) => (
+                                                        <span key={sym} className="text-[11px] px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                                                            {sym}
+                                                        </span>
+                                                    ))}
+                                                    {log.notes && (
+                                                        <p className="text-xs text-slate-600 dark:text-slate-400 italic">
+                                                            "{log.notes}"
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-3">
+                                                <div className="text-right">
+                                                    <div className="text-xs text-slate-400 font-semibold uppercase">Symptom Shift</div>
+                                                    <div className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                                        <span className="text-rose-500">{log.scoreBefore}</span>
+                                                        <span className="text-slate-400">→</span>
+                                                        <span className="text-teal-500">{log.scoreAfter}</span>
+                                                        {scoreDelta > 0 && (
+                                                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 ml-1">
+                                                                -{scoreDelta} Relief
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <button 
+                                                    id={`btn-delete-log-${log.id}`}
+                                                    onClick={() => onDeleteLog(log.id)}
+                                                    className="p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition no-print"
+                                                    title="Delete entry"
+                                                >
+                                                    <Trash2Icon size={16} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // ==========================================
+        // SAFETY, RED FLAGS & BPPV AFTERCARE GUIDE
+        // ==========================================
+        const SafetyGuideModal = ({ isOpen, onClose }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in" id="safety-modal">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-rose-50/70 dark:bg-rose-950/40 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 rounded-2xl bg-rose-500 text-white shadow-md shadow-rose-500/20">
+                                    <ShieldAlertIcon size={24} />
+                                </div>
+                                <div>
+                                    <h3 className="text-xl font-bold text-rose-900 dark:text-rose-100">Medical Safety & Red Flags</h3>
+                                    <p className="text-xs text-rose-700 dark:text-rose-300">When to stop and seek immediate medical evaluation</p>
+                                </div>
+                            </div>
+                            <button 
+                                id="btn-close-safety-modal"
+                                onClick={onClose} 
+                                className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 transition"
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+
+                        <div className="p-6 overflow-y-auto space-y-6 text-slate-700 dark:text-slate-300 text-sm">
+                            {/* Critical Red Flags */}
+                            <div className="bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-4 space-y-3">
+                                <h4 className="font-bold text-rose-800 dark:text-rose-300 text-base flex items-center gap-2">
+                                    <AlertTriangleIcon size={18} /> Seek Immediate Emergency Care if you experience:
+                                </h4>
+                                <ul className="space-y-2 list-disc list-inside text-rose-950 dark:text-rose-200">
+                                    <li>Sudden weakness, numbness, or paralysis in your face, arm, or leg (especially on one side).</li>
+                                    <li>Difficulty speaking, slurred speech, or confusion.</li>
+                                    <li>Double vision (diplopia) or sudden loss of vision.</li>
+                                    <li>Sudden onset of severe, unprecedented headache or neck pain.</li>
+                                    <li>Fainting (syncope) or loss of consciousness.</li>
+                                    <li>Inability to stand or walk without falling to one side consistently.</li>
+                                    <li>Sudden unilateral hearing loss or profound ear fullness.</li>
+                                </ul>
+                            </div>
+
+                            {/* What is Normal vs Abnormal */}
+                            <div className="space-y-2">
+                                <h4 className="font-bold text-slate-900 dark:text-white text-base">What to Expect During Exercises:</h4>
+                                <p className="leading-relaxed">
+                                    <strong className="text-teal-600 dark:text-teal-400">Normal:</strong> Brief dizziness lasting 15 to 45 seconds when moving your head into the provoked positions. This indicates the crystals are moving or your nervous system is adapting.
+                                </p>
+                                <p className="leading-relaxed">
+                                    <strong className="text-amber-600 dark:text-amber-400">Caution:</strong> If severe dizziness or nausea persists continuously for more than 30 minutes after stopping the exercise, rest upright in a chair and contact your ENT specialist or vestibular therapist.
+                                </p>
+                            </div>
+
+                            {/* Post-Epley Care */}
+                            <div className="bg-slate-50 dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                                <h4 className="font-bold text-slate-900 dark:text-white">Post-Epley Maneuver Precautions (Next 24 Hours):</h4>
+                                <ul className="space-y-1.5 text-xs md:text-sm text-slate-600 dark:text-slate-400 list-disc list-inside">
+                                    <li>Remain upright for at least 15-30 minutes immediately following the maneuver.</li>
+                                    <li>Sleep with your head elevated slightly on 2 pillows for the first night.</li>
+                                    <li>Avoid sleeping directly on the affected ear side on the first night.</li>
+                                    <li>Avoid extreme head tilts backward (e.g., at the hairdresser) or forward bending.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 flex justify-end">
+                            <button 
+                                id="btn-ack-safety"
+                                onClick={onClose}
+                                className="px-6 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl text-sm transition hover:opacity-90"
+                            >
+                                I Understand
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==========================================
+        // MAIN APPLICATION COMPONENT
+        // ==========================================
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('exercises'); // 'exercises', 'pacer', 'routine', 'tracker'
+            const [selectedSide, setSelectedSide] = useState('right'); // 'right' | 'left' for Epley
+            const [activeGuidedExercise, setActiveGuidedExercise] = useState(null);
+            const [isSafetyOpen, setIsSafetyOpen] = useState(false);
+            
+            // Preferences & Accessibility State
+            const [fontSize, setFontSize] = useState('normal'); // 'normal', 'large', 'xl'
+            const [soundEnabled, setSoundEnabled] = useState(true);
+            const [voiceEnabled, setVoiceEnabled] = useState(true);
+            const [darkMode, setDarkMode] = useState(false);
+
+            // Routine state with localStorage persistence
+            const [dailyRoutine, setDailyRoutine] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('vestibular_routine_v2');
+                    return saved ? JSON.parse(saved) : {
+                        morning: [
+                            { id: 'm1', label: 'Gaze Stabilization VOR Horizontal (1 min)', completed: false },
+                            { id: 'm2', label: 'Gaze Stabilization VOR Vertical (1 min)', completed: false },
+                            { id: 'm3', label: 'Romberg Stance (Feet together, 30s)', completed: false },
+                            { id: 'm4', label: 'Tandem Balance Stand (30s each foot)', completed: false }
+                        ],
+                        afternoon: [
+                            { id: 'a1', label: 'Hydration & Postural Reset Break', completed: false },
+                            { id: 'a2', label: 'VOR Interactive Pacer (2 mins)', completed: false }
+                        ],
+                        evening: [
+                            { id: 'e1', label: 'Gaze Stabilization VOR Horizontal (1 min)', completed: false },
+                            { id: 'e2', label: 'Single Leg Balance Stand (20s each leg)', completed: false },
+                            { id: 'e3', label: 'The Epley Maneuver (if symptomatic)', completed: false }
+                        ]
+                    };
+                } catch (e) {
+                    return { morning: [], afternoon: [], evening: [] };
+                }
+            });
+
+            // Symptom logs state
+            const [symptomLogs, setSymptomLogs] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('vestibular_symptom_logs_v2');
+                    return saved ? JSON.parse(saved) : [
+                        {
+                            id: 1,
+                            date: new Date(Date.now() - 86400000).toISOString(),
+                            scoreBefore: 6,
+                            scoreAfter: 2,
+                            exerciseDone: 'The Epley Maneuver (Right Ear)',
+                            symptomTypes: ['Spinning Vertigo', 'Lightheadedness'],
+                            notes: 'Significant improvement after 2nd position.'
+                        }
+                    ];
+                } catch (e) {
+                    return [];
+                }
+            });
+
+            // Save to localStorage
+            useEffect(() => {
+                try {
+                    localStorage.setItem('vestibular_routine_v2', JSON.stringify(dailyRoutine));
+                } catch (e) {}
+            }, [dailyRoutine]);
+
+            useEffect(() => {
+                try {
+                    localStorage.setItem('vestibular_symptom_logs_v2', JSON.stringify(symptomLogs));
+                } catch (e) {}
+            }, [symptomLogs]);
+
+            // Toggle Dark Mode
+            useEffect(() => {
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }, [darkMode]);
+
+            const handleToggleRoutineItem = (section, id) => {
+                setDailyRoutine((prev) => ({
+                    ...prev,
+                    [section]: prev[section].map((item) => 
+                        item.id === id ? { ...item, completed: !item.completed } : item
+                    )
+                }));
+                if (soundEnabled) audio.playChime('tick');
+            };
+
+            const handleResetTodayRoutine = () => {
+                setDailyRoutine((prev) => ({
+                    morning: prev.morning.map((i) => ({ ...i, completed: false })),
+                    afternoon: prev.afternoon.map((i) => ({ ...i, completed: false })),
+                    evening: prev.evening.map((i) => ({ ...i, completed: false }))
+                }));
+                if (soundEnabled) audio.playChime('step');
+            };
+
+            const handleAddSymptomLog = (log) => {
+                setSymptomLogs([log, ...symptomLogs]);
+            };
+
+            const handleDeleteSymptomLog = (id) => {
+                setSymptomLogs(symptomLogs.filter((l) => l.id !== id));
+            };
+
+            const handleGuidedComplete = (exerciseId, side) => {
+                const ex = EXERCISES.find((e) => e.id === exerciseId);
+                const title = ex ? `${ex.title} ${ex.supportsSideSwitch ? `(${side} Ear)` : ''}` : 'Guided Exercise';
+                const newLog = {
+                    id: Date.now(),
+                    date: new Date().toISOString(),
+                    scoreBefore: 4,
+                    scoreAfter: 1,
+                    exerciseDone: title,
+                    symptomTypes: ['Guided Protocol Completed'],
+                    notes: 'Completed guided session with visual pacer.'
+                };
+                handleAddSymptomLog(newLog);
+            };
+
+            // Calculate daily completion rate
+            const allItems = [...dailyRoutine.morning, ...dailyRoutine.afternoon, ...dailyRoutine.evening];
+            const completedCount = allItems.filter((i) => i.completed).length;
+            const dailyPercent = allItems.length > 0 ? Math.round((completedCount / allItems.length) * 100) : 0;
+
+            const fontSizeClass = fontSize === 'large' ? 'text-lg' : fontSize === 'xl' ? 'text-xl' : 'text-base';
+
+            return (
+                <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors ${fontSizeClass}`}>
+                    {/* Top Accessibility & Safety Ribbon */}
+                    <div className="bg-slate-950 text-slate-300 border-b border-slate-800 text-xs py-2 px-4 no-print">
+                        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <button 
+                                    id="btn-open-safety-header"
+                                    onClick={() => setIsSafetyOpen(true)}
+                                    className="flex items-center gap-1.5 text-rose-400 hover:text-rose-300 font-semibold bg-rose-950/60 px-2.5 py-1 rounded-full border border-rose-800/80 transition"
+                                >
+                                    <ShieldAlertIcon size={14} /> Red Flags & Safety Notice
+                                </button>
+                                <span className="hidden sm:inline text-slate-500">•</span>
+                                <span className="hidden sm:inline text-slate-400">Physiotherapy & ENT Vestibular Rehabilitation Suite</span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                {/* Font Size Switcher */}
+                                <div className="flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-700">
+                                    <button 
+                                        id="btn-font-normal"
+                                        onClick={() => setFontSize('normal')}
+                                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${fontSize === 'normal' ? 'bg-teal-600 text-white' : 'text-slate-400'}`}
+                                        title="Standard Text Size"
+                                    >
+                                        A
+                                    </button>
+                                    <button 
+                                        id="btn-font-large"
+                                        onClick={() => setFontSize('large')}
+                                        className={`px-2 py-0.5 rounded text-xs font-bold ${fontSize === 'large' ? 'bg-teal-600 text-white' : 'text-slate-400'}`}
+                                        title="Large Text Size"
+                                    >
+                                        A+
+                                    </button>
+                                    <button 
+                                        id="btn-font-xl"
+                                        onClick={() => setFontSize('xl')}
+                                        className={`px-2 py-0.5 rounded text-sm font-bold ${fontSize === 'xl' ? 'bg-teal-600 text-white' : 'text-slate-400'}`}
+                                        title="Extra Large Text Size"
+                                    >
+                                        A++
+                                    </button>
+                                </div>
+
+                                {/* Audio / Voice Toggles */}
+                                <button 
+                                    id="btn-toggle-sound"
+                                    onClick={() => setSoundEnabled(!soundEnabled)}
+                                    className={`p-1.5 rounded-lg border border-slate-700 transition ${soundEnabled ? 'text-teal-400 bg-slate-900' : 'text-slate-500'}`}
+                                    title={soundEnabled ? "Chimes Enabled" : "Chimes Muted"}
+                                >
+                                    {soundEnabled ? <Volume2Icon size={14} /> : <VolumeXIcon size={14} />}
+                                </button>
+
+                                {/* Dark Mode Toggle */}
+                                <button 
+                                    id="btn-toggle-darkmode"
+                                    onClick={() => setDarkMode(!darkMode)}
+                                    className="p-1.5 rounded-lg border border-slate-700 text-slate-400 hover:text-white transition"
+                                    title="Toggle Dark/Light Mode"
+                                >
+                                    {darkMode ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Hero Header */}
+                    <header className="bg-gradient-to-b from-slate-900 via-slate-900 to-slate-850 text-white pt-8 pb-14 px-4 shadow-xl">
+                        <div className="max-w-4xl mx-auto">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                                <div className="space-y-2">
+                                    <div className="flex items-center gap-2 text-teal-400">
+                                        <ActivityIcon size={20} className="animate-pulse" />
+                                        <span className="text-xs font-bold tracking-widest uppercase font-mono">Vestibular Recovery Companion</span>
+                                    </div>
+                                    <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight font-display">
+                                        Vestibular Rehabilitation
+                                    </h1>
+                                    <p className="text-slate-300 text-sm md:text-base max-w-xl leading-relaxed">
+                                        Evidence-based maneuvers, visual gaze calibration, and routine tracking to alleviate dizziness, BPPV, and equilibrium imbalance.
+                                    </p>
+                                </div>
+
+                                {/* Today's Snapshot Card */}
+                                <div className="bg-slate-800/80 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 flex items-center gap-4 flex-shrink-0 shadow-lg">
+                                    <div className="relative w-14 h-14 flex items-center justify-center">
+                                        <svg className="w-14 h-14 transform -rotate-90">
+                                            <circle cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="4" className="text-slate-700" fill="transparent" />
+                                            <circle 
+                                                cx="28" cy="28" r="24" 
+                                                stroke="currentColor" 
+                                                strokeWidth="4" 
+                                                className="text-teal-400 transition-all duration-500"
+                                                fill="transparent" 
+                                                strokeDasharray={150.8}
+                                                strokeDashoffset={150.8 - (150.8 * dailyPercent) / 100}
+                                                strokeLinecap="round"
+                                            />
+                                        </svg>
+                                        <span className="absolute text-xs font-bold font-mono text-teal-300">{dailyPercent}%</span>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-slate-400 uppercase font-semibold tracking-wider">Today's Routine</div>
+                                        <div className="text-sm font-bold text-white">{completedCount} of {allItems.length} Tasks Done</div>
+                                        <div className="text-[11px] text-teal-400 mt-0.5">
+                                            {dailyPercent === 100 ? "🎉 Completed!" : "Keep moving forward"}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Container */}
+                    <main className="max-w-4xl mx-auto px-4 -mt-7 pb-20">
+                        {/* Navigation Tabs */}
+                        <div className="flex bg-white dark:bg-slate-900 rounded-2xl p-1.5 shadow-xl border border-slate-200/80 dark:border-slate-800 mb-8 max-w-full overflow-x-auto no-print">
+                            <div className="flex items-center gap-1 w-full justify-between">
+                                {[
+                                    { id: 'exercises', label: 'Exercises & Maneuvers', icon: ActivityIcon },
+                                    { id: 'pacer', label: 'VOR Visual Pacer', icon: EyeIcon },
+                                    { id: 'routine', label: 'Daily Protocol', icon: CalendarIcon },
+                                    { id: 'tracker', label: 'Symptom Diary', icon: HeartPulseIcon }
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.id}
+                                        id={`nav-tab-${tab.id}`}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`flex-1 min-w-[120px] py-3 px-3 rounded-xl text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+                                            activeTab === tab.id
+                                                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                        }`}
+                                    >
+                                        <tab.icon size={16} />
+                                        <span>{tab.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* TAB 1: EXERCISES & MANEUVERS */}
+                        {activeTab === 'exercises' && (
+                            <div className="space-y-8 animate-in" id="exercises-view">
+                                {/* Side Selector for BPPV */}
+                                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-xl border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                            <CompassIcon className="text-teal-600 dark:text-teal-400" size={20} />
+                                            Select Affected Ear for BPPV Maneuvers
+                                        </h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                            The Epley maneuver sequence mirrors depending on which ear triggers vertigo during Dix-Hallpike testing.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl self-start sm:self-auto">
+                                        <button 
+                                            id="btn-select-right-ear"
+                                            onClick={() => setSelectedSide('right')}
+                                            className={`px-5 py-2 rounded-xl text-xs font-bold transition ${
+                                                selectedSide === 'right' 
+                                                    ? 'bg-teal-600 text-white shadow-md' 
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                                            }`}
+                                        >
+                                            Right Ear (Default)
+                                        </button>
+                                        <button 
+                                            id="btn-select-left-ear"
+                                            onClick={() => setSelectedSide('left')}
+                                            className={`px-5 py-2 rounded-xl text-xs font-bold transition ${
+                                                selectedSide === 'left' 
+                                                    ? 'bg-teal-600 text-white shadow-md' 
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                                            }`}
+                                        >
+                                            Left Ear
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Photorealistic Inner Ear & Vestibular Anatomy Visualizer */}
+                                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden relative" id="anatomy-card">
+                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                                        <div className="md:col-span-6 relative rounded-2xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800 group aspect-video">
+                                            <img 
+                                                src="/src/assets/images/vestibular_inner_ear_1786881083254.jpg" 
+                                                alt="Photorealistic 3D medical visualization of human inner ear vestibular system" 
+                                                referrerPolicy="no-referrer"
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                            />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-4">
+                                                <div className="text-white text-xs font-semibold flex items-center gap-1.5">
+                                                    <SparklesIcon size={14} className="text-teal-400" />
+                                                    <span>Inner Ear Semicircular Canals & Otoconia Crystals</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="md:col-span-6 space-y-3.5">
+                                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold">
+                                                <ActivityIcon size={14} /> Medical Science & Mechanism
+                                            </div>
+                                            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">
+                                                How Vestibular Therapy Restores Balance
+                                            </h3>
+                                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                                Vertigo in BPPV occurs when microscopic calcium carbonate crystals (<strong>otoconia</strong>) become dislodged from the utricle and migrate into the fluid-filled semicircular canals. Repositioning maneuvers use gravity and precise head angulations to guide these crystals safely back.
+                                            </p>
+                                            <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
+                                                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
+                                                    <span className="font-bold text-teal-600 dark:text-teal-400 block mb-0.5">Canalith Repositioning</span>
+                                                    <span className="text-slate-500 dark:text-slate-400">Clears posterior canal particles via gravity flow</span>
+                                                </div>
+                                                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
+                                                    <span className="font-bold text-sky-600 dark:text-sky-400 block mb-0.5">VOR Adaptation</span>
+                                                    <span className="text-slate-500 dark:text-slate-400">Restores eye-head stabilization reflexes</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Exercise Cards */}
+                                <div className="space-y-6">
+                                    {EXERCISES.map((exercise) => {
+                                        const steps = exercise.steps(selectedSide);
+                                        return (
+                                            <div 
+                                                key={exercise.id}
+                                                id={`exercise-card-${exercise.id}`}
+                                                className={`bg-white dark:bg-slate-900 rounded-3xl shadow-xl border-l-8 ${exercise.colorScheme.border} border-y border-r border-slate-200/80 dark:border-slate-800 p-6 md:p-8 transition-all hover:shadow-2xl`}
+                                            >
+                                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6">
+                                                    <div className="flex items-start gap-4">
+                                                        {exercise.image ? (
+                                                            <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl overflow-hidden flex-shrink-0 shadow-md border border-slate-200 dark:border-slate-800 group relative">
+                                                                <img 
+                                                                    src={exercise.image} 
+                                                                    alt={exercise.imageAlt || exercise.title} 
+                                                                    referrerPolicy="no-referrer"
+                                                                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                                                                />
+                                                                <div className="absolute inset-0 bg-slate-900/10 group-hover:bg-transparent transition-colors" />
+                                                            </div>
+                                                        ) : (
+                                                            <div className={`p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 ${exercise.colorScheme.text} flex-shrink-0 shadow-sm`}>
+                                                                <exercise.icon size={28} />
+                                                            </div>
+                                                        )}
+                                                        <div>
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">
+                                                                    {exercise.title}
+                                                                </h3>
+                                                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${exercise.colorScheme.badge}`}>
+                                                                    {exercise.targetCondition}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-slate-400 flex items-center gap-3 mt-1.5">
+                                                                <span className="flex items-center gap-1"><ClockIcon size={14} /> {exercise.duration}</span>
+                                                                <span>•</span>
+                                                                <span>{exercise.recommendedFrequency}</span>
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <button 
+                                                        id={`btn-start-guided-${exercise.id}`}
+                                                        onClick={() => setActiveGuidedExercise(exercise)}
+                                                        className={`px-6 py-3 rounded-2xl text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2 ${exercise.colorScheme.bg} hover:opacity-90 active:scale-95 flex-shrink-0`}
+                                                    >
+                                                        <PlayIcon size={16} /> Start Guided Session
+                                                    </button>
+                                                </div>
+
+                                                <p className="text-slate-600 dark:text-slate-300 text-sm md:text-base leading-relaxed mb-6 border-b border-slate-100 dark:border-slate-800 pb-5">
+                                                    {exercise.description}
+                                                </p>
+
+                                                {/* Step List Preview */}
+                                                <div className="space-y-4">
+                                                    {steps.map((step, idx) => (
+                                                        <div key={idx} className="flex gap-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-850/60 border border-slate-100 dark:border-slate-800">
+                                                            <div className={`flex-shrink-0 w-8 h-8 rounded-full ${exercise.colorScheme.bg} text-white flex items-center justify-center font-bold text-xs shadow-sm`}>
+                                                                {idx + 1}
+                                                            </div>
+                                                            <div className="flex-1">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">{step.title}</h4>
+                                                                    <span className="text-[11px] font-mono text-slate-400 font-semibold">{step.duration}s</span>
+                                                                </div>
+                                                                <p className="text-slate-600 dark:text-slate-400 text-xs md:text-sm mt-1 leading-relaxed">{step.instruction}</p>
+                                                                {step.tip && (
+                                                                    <div className="mt-2 text-[11px] bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 p-2 rounded-lg border border-slate-200/80 dark:border-slate-700 flex items-start gap-1.5">
+                                                                        <span className="font-bold text-teal-600 dark:text-teal-400">Clinical Tip:</span> {step.tip}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* TAB 2: VOR VISUAL PACER */}
+                        {activeTab === 'pacer' && (
+                            <VorPacerTool soundEnabled={soundEnabled} />
+                        )}
+
+                        {/* TAB 3: DAILY ROUTINE */}
+                        {activeTab === 'routine' && (
+                            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-xl border border-slate-200/80 dark:border-slate-800 space-y-6 animate-in" id="routine-view">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+                                    <div>
+                                        <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">
+                                            Daily Rehabilitation Checklist
+                                        </h3>
+                                        <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                                            Structured 3-part daily routine to retrain your vestibular system and build neuroplastic compensation.
+                                        </p>
+                                    </div>
+
+                                    <button 
+                                        id="btn-reset-routine-today"
+                                        onClick={handleResetTodayRoutine}
+                                        className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 w-fit"
+                                    >
+                                        <RotateCcwIcon size={14} /> Reset Today's Checks
+                                    </button>
+                                </div>
+
+                                {/* Sections: Morning, Afternoon, Evening */}
+                                <div className="space-y-6">
+                                    {/* Morning */}
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 text-amber-500 font-bold text-xs uppercase tracking-wider">
+                                            <SunIcon size={16} /> Morning Session
+                                        </div>
+                                        <div className="space-y-2">
+                                            {dailyRoutine.morning.map((item) => (
+                                                <div 
+                                                    key={item.id}
+                                                    id={`routine-item-${item.id}`}
+                                                    onClick={() => handleToggleRoutineItem('morning', item.id)}
+                                                    className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex items-center gap-3.5 ${
+                                                        item.completed 
+                                                            ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-200 dark:border-teal-900/60' 
+                                                            : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-teal-300'
+                                                    }`}
+                                                >
+                                                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                                        item.completed ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-300 dark:border-slate-600'
+                                                    }`}>
+                                                        {item.completed && <CheckCircleIcon size={16} />}
+                                                    </div>
+                                                    <span className={`text-sm font-medium ${item.completed ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
+                                                        {item.label}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Afternoon */}
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 text-sky-500 font-bold text-xs uppercase tracking-wider">
+                                            <ActivityIcon size={16} /> Midday Calibration
+                                        </div>
+                                        <div className="space-y-2">
+                                            {dailyRoutine.afternoon.map((item) => (
+                                                <div 
+                                                    key={item.id}
+                                                    id={`routine-item-${item.id}`}
+                                                    onClick={() => handleToggleRoutineItem('afternoon', item.id)}
+                                                    className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex items-center gap-3.5 ${
+                                                        item.completed 
+                                                            ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-200 dark:border-teal-900/60' 
+                                                            : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-teal-300'
+                                                    }`}
+                                                >
+                                                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                                        item.completed ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-300 dark:border-slate-600'
+                                                    }`}>
+                                                        {item.completed && <CheckCircleIcon size={16} />}
+                                                    </div>
+                                                    <span className={`text-sm font-medium ${item.completed ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
+                                                        {item.label}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Evening */}
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 text-indigo-500 font-bold text-xs uppercase tracking-wider">
+                                            <MoonIcon size={16} /> Evening Consolidation
+                                        </div>
+                                        <div className="space-y-2">
+                                            {dailyRoutine.evening.map((item) => (
+                                                <div 
+                                                    key={item.id}
+                                                    id={`routine-item-${item.id}`}
+                                                    onClick={() => handleToggleRoutineItem('evening', item.id)}
+                                                    className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 flex items-center gap-3.5 ${
+                                                        item.completed 
+                                                            ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-200 dark:border-teal-900/60' 
+                                                            : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-teal-300'
+                                                    }`}
+                                                >
+                                                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                                        item.completed ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-300 dark:border-slate-600'
+                                                    }`}>
+                                                        {item.completed && <CheckCircleIcon size={16} />}
+                                                    </div>
+                                                    <span className={`text-sm font-medium ${item.completed ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200'}`}>
+                                                        {item.label}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Clinical Adaptation Note */}
+                                <div className="mt-6 bg-teal-50/60 dark:bg-teal-950/30 p-4 rounded-2xl border border-teal-200/80 dark:border-teal-900/50 flex gap-3 items-start">
+                                    <SparklesIcon className="text-teal-600 dark:text-teal-400 flex-shrink-0 mt-0.5" size={20} />
+                                    <div className="text-xs md:text-sm text-teal-900 dark:text-teal-200">
+                                        <strong className="font-bold">Consistency is Key:</strong> Neural adaptation (vestibular compensation) requires regular, daily repetition. Mild provocation of symptoms during exercise is safe and stimulates brain recalibration.
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* TAB 4: SYMPTOM TRACKER */}
+                        {activeTab === 'tracker' && (
+                            <SymptomTracker 
+                                logs={symptomLogs} 
+                                onAddLog={handleAddSymptomLog} 
+                                onDeleteLog={handleDeleteSymptomLog} 
+                            />
+                        )}
+
+                        {/* Footer */}
+                        <footer className="text-center text-slate-400 text-xs py-10 space-y-2 border-t border-slate-200/60 dark:border-slate-800/80 mt-12">
+                            <p className="font-semibold text-slate-500 dark:text-slate-400">© 2026 Vestibular Rehabilitation & Recovery Suite</p>
+                            <p className="max-w-md mx-auto text-[11px] leading-relaxed">
+                                Medical Disclaimer: This application provides educational physiotherapy guides and symptom tracking. It does not substitute for personalized medical diagnosis or clinical care from an ENT specialist or vestibular physical therapist.
+                            </p>
+                        </footer>
+                    </main>
+
+                    {/* Guided Session Modal Player */}
+                    {activeGuidedExercise && (
+                        <GuidedSessionModal 
+                            exercise={activeGuidedExercise}
+                            side={selectedSide}
+                            onClose={() => setActiveGuidedExercise(null)}
+                            onComplete={handleGuidedComplete}
+                            soundEnabled={soundEnabled}
+                            voiceEnabled={voiceEnabled}
+                        />
+                    )}
+
+                    {/* Safety Red Flags Modal */}
+                    <SafetyGuideModal 
+                        isOpen={isSafetyOpen}
+                        onClose={() => setIsSafetyOpen(false)}
+                    />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

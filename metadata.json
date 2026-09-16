@@ -1,0 +1,6 @@
+{
+  "name": "Vestibular Rehabilitation Guide",
+  "description": "A step-by-step guide to reducing dizziness, improving balance, and treating BPPV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
